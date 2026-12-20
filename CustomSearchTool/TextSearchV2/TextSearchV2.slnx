@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Core/Search.Core.csproj" />
+  <Project Path="Desktop/TextSearchV2.csproj" />
+  <Project Path="Tests/Search.Tests.csproj" />
+</Solution>

@@ -1,0 +1,61 @@
+<Window x:Class="NetClipboardV2.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NetClipboardV2 settings" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13">
+    <StackPanel Margin="16">
+        <GroupBox Header="Open history" Padding="8">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Text="Hotkey" Width="70" VerticalAlignment="Center" />
+                    <TextBox x:Name="HotkeyBox" IsReadOnly="True" Padding="4,3" IsReadOnlyCaretVisible="False"
+                             PreviewKeyDown="OnHotkeyKeyDown"
+                             GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" />
+                </DockPanel>
+                <TextBlock Margin="70,4,0,0" TextWrapping="Wrap" FontSize="11.5"
+                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                           Text="Click the box, then press the new key combination (for example Ctrl+Shift+V)." />
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Header="History" Padding="8" Margin="0,10,0,0">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Keep up to" VerticalAlignment="Center" />
+                    <TextBox x:Name="MaxEntriesBox" Width="70" Margin="6,0" Padding="4,2" />
+                    <TextBlock Text="clips (oldest are deleted first)" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <CheckBox x:Name="ExpireCheck" Content="Delete clips not used for" VerticalAlignment="Center" />
+                    <TextBox x:Name="ExpireDaysBox" Width="50" Margin="6,0" Padding="4,2"
+                             IsEnabled="{Binding IsChecked, ElementName=ExpireCheck}" />
+                    <TextBlock Text="days" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Header="Search" Padding="8" Margin="0,10,0,0">
+            <ComboBox x:Name="SearchModeBox">
+                <ComboBoxItem Content="Simple: every word must appear" />
+                <ComboBoxItem Content="Regular expression" />
+            </ComboBox>
+        </GroupBox>
+
+        <GroupBox Header="Windows" Padding="8" Margin="0,10,0,0">
+            <CheckBox x:Name="StartupCheck" Content="Start NetClipboardV2 when I sign in to Windows" />
+        </GroupBox>
+
+        <TextBlock Margin="2,10,0,0" TextWrapping="Wrap" FontSize="11.5"
+                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}">
+            <Run Text="Data folder:" />
+            <Hyperlink Click="OnOpenDataFolder"><Run x:Name="DataFolderText" /></Hyperlink>
+        </TextBlock>
+
+        <TextBlock x:Name="ErrorText" Margin="2,10,0,0" Foreground="Firebrick" TextWrapping="Wrap" Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Save" Width="80" IsDefault="True" Click="OnSave" />
+            <Button Content="Cancel" Width="80" Margin="8,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

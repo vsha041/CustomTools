@@ -1,0 +1,138 @@
+<Window x:Class="TextSearchV2.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+ Title="TextSearchV2" Width="1320" Height="830" MinHeight="570" MinWidth="1020"
+ FontFamily="Segoe UI" FontSize="13" Foreground="#1C3049" Background="White" UseLayoutRounding="True"
+ WindowStartupLocation="CenterScreen" PreviewKeyDown="Shortcut" Closing="OnClosing">
+ <Window.Resources>
+  <Style x:Key="Field" TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  <Style x:Key="Glyph" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,7,0"/></Style>
+  <Style TargetType="DataGridColumnHeader">
+   <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="{StaticResource Dim}"/>
+   <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
+   <Setter Property="Padding" Value="10,6"/><Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style TargetType="DataGridCell">
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="#23384F"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell">
+    <Border Background="{TemplateBinding Background}" Padding="10,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+   </ControlTemplate></Setter.Value></Setter>
+   <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#D8EAFF"/><Setter Property="Foreground" Value="#074698"/></Trigger></Style.Triggers>
+  </Style>
+  <Style x:Key="CellText" TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Path}"/></Style>
+ </Window.Resources>
+ <DockPanel Background="White">
+  <Border DockPanel.Dock="Top" Background="#F3F7FC" Padding="17,8" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+   <DockPanel>
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+     <Button Style="{StaticResource Flat}" Click="HistoryClick"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;"/> <TextBlock Text="History"/></StackPanel></Button>
+     <Button Style="{StaticResource Flat}" Click="FavoritesClick"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE734;"/><TextBlock Text="Favorites"/></StackPanel></Button>
+     <Button Style="{StaticResource Flat}" Click="SettingsClick"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;"/><TextBlock Text="Settings"/></StackPanel></Button>
+     <Button Style="{StaticResource Flat}" Click="HelpClick" ToolTip="Search syntax and shortcuts (F1)" Content="Help"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal">
+     <Border Background="{StaticResource Accent}" Width="30" Height="30" CornerRadius="7">
+      <Path Stroke="White" StrokeThickness="2" StrokeEndLineCap="Round" Data="M 20,20 L 15,15 M 17,11 A 6,6 0 1 1 5,11 A 6,6 0 1 1 17,11" Margin="2,2,0,0"/>
+     </Border>
+     <TextBlock FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" Text="TextSearch"/>
+     <TextBlock FontSize="17" Foreground="{StaticResource Accent}" VerticalAlignment="Center" FontWeight="SemiBold" Text="V2"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Top" Padding="18,10,18,11" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
+    <Grid x:Name="Criteria" KeyboardNavigation.TabNavigation="Local">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="115"/><ColumnDefinition/><ColumnDefinition Width="146"/><ColumnDefinition Width="118"/><ColumnDefinition Width="121"/></Grid.ColumnDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+     <TextBlock Style="{StaticResource Field}" Text="File name"/>
+     <TextBox TabIndex="0" Grid.Column="1" Name="Names" VerticalAlignment="Center" Text="*" ToolTip="Example: *.cs;*.xaml;!*.g.cs"/>
+     <ComboBox TabIndex="4" Grid.Column="2" Name="NameMode" VerticalAlignment="Center" Margin="8,0,0,0"/>
+     <CheckBox TabIndex="8" Grid.Column="3" Margin="11,0,0,0" Name="NameCase" Content="Match case"/>
+     <Button TabIndex="12" Grid.Column="4" HorizontalAlignment="Left" Margin="4,0,0,0" Style="{StaticResource Flat}" Foreground="{StaticResource Accent}" Click="ResetClick" Content="Reset criteria"/>
+     <TextBlock Grid.Row="1" Style="{StaticResource Field}" Text="Containing text"/>
+     <TextBox TabIndex="1" Grid.Row="1" Grid.Column="1" Name="ContentTerm" VerticalAlignment="Center" ToolTip="Leave blank for a filename-only search"/>
+     <ComboBox TabIndex="5" Grid.Row="1" Grid.Column="2" Name="ContentMode" VerticalAlignment="Center" Margin="8,0,0,0" SelectionChanged="ModeChanged"/>
+     <CheckBox TabIndex="9" Grid.Row="1" Grid.Column="3" Name="ContentCase" Content="Match case" Margin="11,0,0,0"/>
+     <ComboBox TabIndex="13" Grid.Row="1" Grid.Column="4" Name="Scope" VerticalAlignment="Center" SelectedIndex="0" ToolTip="Boolean scope">
+      <ComboBoxItem>Whole file</ComboBoxItem><ComboBoxItem>Same line</ComboBoxItem>
+     </ComboBox>
+     <TextBlock Grid.Row="2" Style="{StaticResource Field}" Text="Look in"/>
+     <TextBox TabIndex="2" Grid.Row="2" Grid.Column="1" Name="Roots" VerticalAlignment="Center" ToolTip="Separate folders with semicolons"/>
+     <Button TabIndex="6" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Click="BrowseClick" Content="Browse folders…"/>
+     <CheckBox TabIndex="10" Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2" Name="Recursive" Margin="11,0,0,0" Content="Include subfolders" IsChecked="True"/>
+     <TextBlock Grid.Row="3" Style="{StaticResource Field}" Text="Exclude folders"/>
+     <TextBox TabIndex="3" Grid.Row="3" Grid.Column="1" Name="Exclusions" VerticalAlignment="Center" ToolTip="Folder names or paths, separated by semicolons. Example: .git;bin;obj;build*"/>
+     <Button TabIndex="7" Grid.Row="3" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Click="FiltersClick" Content="Saved filters ▾"/>
+     <CheckBox TabIndex="11" Grid.Row="3" Grid.Column="3" Grid.ColumnSpan="2" Name="FirstMatch" Margin="11,0,0,0" Content="Stop after first match" IsChecked="True"
+               ToolTip="Show 1+ per matching file. Later binary data may go undetected. Boolean searches and previews always scan fully."/>
+    </Grid>
+    <StackPanel Grid.Column="1" Margin="16,3,0,0">
+     <Button Name="Start" Style="{StaticResource Primary}" Click="StartClick" Height="35" ToolTip="Start search (Enter or F5)">
+      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE721;"/><TextBlock Text="Search"/></StackPanel>
+     </Button>
+     <Button Name="Pause" Click="PauseClick" Margin="0,6,0,0" Content="Pause" IsEnabled="False"/>
+     <Button Name="Stop" Click="StopClick" Margin="0,6,0,0" Content="Stop" IsEnabled="False" ToolTip="Cancel search (Esc)"/>
+     <TextBlock Name="WorkerInfo" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Background="#F3F7FC" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="14,3">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Name="Details" Style="{StaticResource Flat}" Click="DetailsClick" Content="Details" Foreground="{StaticResource Accent}" IsEnabled="False"/>
+    <TextBlock DockPanel.Dock="Right" Name="Elapsed" Margin="12,0" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+    <Ellipse Width="8" Height="8" Name="StatusLight" Fill="#8194A9" Margin="2,0,9,0"/>
+    <TextBlock Name="Status" VerticalAlignment="Center" Text="Ready" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+  </Border>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="46*" MinWidth="320"/><ColumnDefinition Width="5"/><ColumnDefinition Width="54*" MinWidth="460"/></Grid.ColumnDefinitions>
+   <DockPanel>
+    <Border DockPanel.Dock="Top" Height="45" Padding="13,6" Background="#F7F9FC" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Name="Copy" Click="CopyClick" IsEnabled="False" Content="Copy path"/>
+      <TextBlock Name="ResultsTitle" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="Results"/>
+     </DockPanel>
+    </Border>
+    <Grid>
+     <DataGrid Name="Results" Background="White" BorderThickness="0" GridLinesVisibility="None" HeadersVisibility="Column" IsReadOnly="True" SelectionMode="Single" AutoGenerateColumns="False" RowHeight="29" AlternatingRowBackground="#F7F9FC" SelectionChanged="SelectionChanged" EnableRowVirtualization="True" CanUserAddRows="False" MouseDoubleClick="ResultDoubleClick">
+      <DataGrid.ContextMenu><ContextMenu>
+       <MenuItem Header="Open in external editor" Click="EditorClick"/>
+       <MenuItem Header="Show in Explorer" Click="ExploreClick"/>
+       <MenuItem Header="Copy full path" Click="CopyClick"/>
+      </ContextMenu></DataGrid.ContextMenu>
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" MinWidth="90" ElementStyle="{StaticResource CellText}"/>
+       <DataGridTextColumn Header="Location" Binding="{Binding Folder}" Width="3*" MinWidth="95" ElementStyle="{StaticResource CellText}"/>
+       <DataGridTextColumn Header="Hits" Binding="{Binding HitsDisplay}" SortMemberPath="Hits" Width="68"/>
+      </DataGrid.Columns>
+     </DataGrid>
+     <StackPanel Name="EmptyResults" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="28" Foreground="#6587B0" HorizontalAlignment="Center"/>
+      <TextBlock Name="EmptyTitle" Text="Search your files" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,5"/>
+      <TextBlock Name="EmptyHint" Text="Choose a folder and press Enter to begin." TextAlignment="Center" Foreground="{StaticResource Dim}"/>
+     </StackPanel>
+    </Grid>
+   </DockPanel>
+   <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="#DFE6EF" ShowsPreview="True"/>
+   <DockPanel Grid.Column="2">
+    <Border DockPanel.Dock="Top" Height="45" Padding="12,6,9,6" Background="#F7F9FC" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Name="OpenEditor" IsEnabled="False" Content="Open in editor ↗" Click="EditorClick" Margin="9,0,0,0" ToolTip="Open at the current line (Ctrl+Enter)"/>
+      <Button DockPanel.Dock="Right" Name="Next" Content="↓" FontSize="15" Padding="9,1" IsEnabled="False" Click="NextClick" ToolTip="Next match (F3)"/>
+      <Button DockPanel.Dock="Right" Name="Prev" Content="↑" FontSize="15" Padding="9,1" IsEnabled="False" Click="PrevClick" ToolTip="Previous match (Shift+F3)" Margin="0,0,4,0"/>
+      <TextBlock DockPanel.Dock="Right" Name="HitInfo" VerticalAlignment="Center" Margin="6,0,10,0" Foreground="{StaticResource Dim}"/>
+      <TextBlock Name="FileTitle" Text="Preview" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Name="Notice" Background="#FFF5D6" Padding="10,6" Visibility="Collapsed" TextWrapping="Wrap"/>
+    <Grid>
+     <ae:TextEditor Name="Viewer" IsReadOnly="True" ShowLineNumbers="True" FontFamily="Consolas" FontSize="14" Padding="6,8" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+     <StackPanel Name="EmptyViewer" Background="White" VerticalAlignment="Center" IsHitTestVisible="False">
+      <TextBlock Text="&#xE943;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="#6587B0" HorizontalAlignment="Center"/>
+      <TextBlock Name="PreviewHint" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Text="Select a file to preview its contents." Margin="0,12,0,0"/>
+     </StackPanel>
+    </Grid>
+   </DockPanel>
+  </Grid>
+ </DockPanel>
+</Window>
