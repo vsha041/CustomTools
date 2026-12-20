@@ -1,0 +1,6 @@
+cd /c/Repos/CustomTools/CustomSearchTool/TextSearchV4
+
+bash "C:\Repos\CustomTools\CustomSearchTool\TextSearchV4\ts.sh" exception /c/Repos -n '*.cs;!*.g.cs'
+bash ts-a-browser.sh exception /c/Repos -n '*.cs;!*.g.cs'
+bash ts-b-menu.sh exception /c/Repos -n '*.cs;!*.g.cs'
+bash ts-c-list.sh exception /c/Repos -n '*.cs;!*.g.cs'
