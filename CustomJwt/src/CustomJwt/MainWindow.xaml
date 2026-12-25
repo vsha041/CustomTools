@@ -1,0 +1,195 @@
+<Window x:Class="CustomJwt.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="JWT Decoder" Width="1240" Height="860" MinWidth="860" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <FontFamily x:Key="CodeFont">Cascadia Mono, Consolas</FontFamily>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="Secondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style x:Key="Status" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+        </Style>
+
+        <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+        </Style>
+
+        <Style x:Key="CodeBox" TargetType="RichTextBox" BasedOn="{StaticResource {x:Type RichTextBox}}">
+            <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="IsUndoEnabled" Value="False" />
+            <Style.Resources>
+                <Style TargetType="Paragraph">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="LineHeight" Value="21" />
+                </Style>
+            </Style.Resources>
+        </Style>
+
+        <!-- One claim: its name, then its value with an explanation underneath. -->
+        <DataTemplate x:Key="ClaimTemplate">
+            <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="4,7">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource CodeFont}" Foreground="{DynamicResource JsonNameBrush}"
+                               TextWrapping="Wrap" Margin="0,0,10,0" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Value}" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Description}" Style="{StaticResource Secondary}" FontSize="12" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="20,12,20,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="ExampleButton" Content="Generate example ▾" Click="OnExampleClick"
+                        ToolTip="Replace the token and key with a new example">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="ExampleMenu" />
+                    </Button.ContextMenu>
+                </Button>
+                <Button x:Name="ThemeButton" Click="OnThemeClick" Margin="8,0,0,0" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="JWT Decoder" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="Works offline. Nothing you paste is saved or sent anywhere." Style="{StaticResource Secondary}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="300" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" MinWidth="380" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Encoded token -->
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SmallButton}" Click="OnClearTokenClick"
+                                AutomationProperties.Name="Clear token" />
+                        <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SmallButton}" Click="OnCopyTokenClick"
+                                AutomationProperties.Name="Copy token" />
+                        <TextBlock Text="Encoded token" Style="{StaticResource Heading}" />
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <TextBlock x:Name="FormatStatus" Style="{StaticResource Status}" />
+                        <TextBlock x:Name="SignatureSummary" Style="{StaticResource Status}" />
+                        <TextBlock x:Name="LifetimeText" Style="{StaticResource Status}" />
+                    </StackPanel>
+                    <RichTextBox x:Name="TokenBox" Style="{StaticResource CodeBox}" AcceptsReturn="False" AllowDrop="False"
+                                 TextChanged="OnTokenChanged" DataObject.Pasting="OnTokenPasting"
+                                 AutomationProperties.Name="Encoded token" />
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="2.1*" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="3.4*" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="2.7*" />
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <TabControl x:Name="HeaderTabs" AutomationProperties.Name="Decoded header">
+                            <TabItem Header="Header">
+                                <RichTextBox x:Name="HeaderBox" Style="{StaticResource CodeBox}" IsReadOnly="True"
+                                             AutomationProperties.Name="Header JSON" />
+                            </TabItem>
+                            <TabItem Header="Claims breakdown">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="HeaderClaims" ItemTemplate="{StaticResource ClaimTemplate}" />
+                                </ScrollViewer>
+                            </TabItem>
+                        </TabControl>
+                        <Button Content="Copy" Style="{StaticResource SmallButton}" Click="OnCopyHeaderClick"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" AutomationProperties.Name="Copy header" />
+                    </Grid>
+                </Border>
+
+                <!-- Payload -->
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <Grid>
+                        <TabControl x:Name="PayloadTabs" AutomationProperties.Name="Decoded payload">
+                            <TabItem Header="Payload">
+                                <RichTextBox x:Name="PayloadBox" Style="{StaticResource CodeBox}" IsReadOnly="True"
+                                             AutomationProperties.Name="Payload JSON" />
+                            </TabItem>
+                            <TabItem Header="Claims breakdown">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="PayloadClaims" ItemTemplate="{StaticResource ClaimTemplate}" />
+                                </ScrollViewer>
+                            </TabItem>
+                        </TabControl>
+                        <Button Content="Copy" Style="{StaticResource SmallButton}" Click="OnCopyPayloadClick"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" AutomationProperties.Name="Copy payload" />
+                    </Grid>
+                </Border>
+
+                <!-- Signature -->
+                <Border Grid.Row="4" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SmallButton}" Click="OnClearKeyClick"
+                                    AutomationProperties.Name="Clear key" />
+                            <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SmallButton}" Click="OnCopyKeyClick"
+                                    AutomationProperties.Name="Copy key" />
+                            <CheckBox x:Name="Base64Box" DockPanel.Dock="Right" Content="Secret is Base64" VerticalAlignment="Center"
+                                      Click="OnKeyChanged" ToolTip="Turn on if the secret is written as Base64URL or Base64" />
+                            <TextBlock x:Name="KeyHeading" Style="{StaticResource Heading}" />
+                        </DockPanel>
+                        <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="92" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel>
+                                <TextBlock x:Name="SignatureStatusText" Style="{StaticResource Status}" />
+                                <TextBlock x:Name="SignatureNotes" Style="{StaticResource Secondary}" FontSize="12" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
+                        <TextBox x:Name="KeyBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top" FontFamily="{StaticResource CodeFont}" FontSize="13" Padding="8"
+                                 TextChanged="OnKeyChanged" AutomationProperties.LabeledBy="{Binding ElementName=KeyHeading}" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

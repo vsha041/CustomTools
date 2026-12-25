@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/CustomJwt/CustomJwt.csproj" />
+  <Project Path="tests/CustomJwt.Tests/CustomJwt.Tests.csproj" />
+</Solution>

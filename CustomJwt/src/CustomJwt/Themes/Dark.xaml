@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="TokenHeaderBrush" Color="#FDBA74" />
+    <SolidColorBrush x:Key="TokenPayloadBrush" Color="#C4B5FD" />
+    <SolidColorBrush x:Key="TokenSignatureBrush" Color="#86EFAC" />
+
+    <SolidColorBrush x:Key="JsonNameBrush" Color="#93C5FD" />
+    <SolidColorBrush x:Key="JsonStringBrush" Color="#86EFAC" />
+    <SolidColorBrush x:Key="JsonNumberBrush" Color="#7DD3FC" />
+    <SolidColorBrush x:Key="JsonLiteralBrush" Color="#FDBA74" />
+
+    <SolidColorBrush x:Key="StatusGoodBrush" Color="#86EFAC" />
+    <SolidColorBrush x:Key="StatusBadBrush" Color="#FCA5A5" />
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="#FCD34D" />
+</ResourceDictionary>
