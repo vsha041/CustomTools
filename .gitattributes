@@ -1,0 +1,30 @@
+# Auto-detect text files and perform LF normalization
+* text=auto
+
+# C# files use C#-specific diff algorithms for cleaner code reviews
+*.cs diff=csharp
+
+# Force Windows line endings (CRLF) for Windows-specific scripts and legacy project files
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.vcproj text eol=crlf
+*.vcxproj text eol=crlf
+
+# Force Unix line endings (LF) for shell scripts
+*.sh text eol=lf
+
+# Union merge strategy for project and solution files (optional, reduces XML merge conflicts)
+*.sln merge=union
+*.csproj merge=union
+*.vbproj merge=union
+*.fsproj merge=union
+*.dbproj merge=union
+
+# Treat binary/compiled assets as non-text so Git does not alter line endings
+*.dll binary
+*.exe binary
+*.pdb binary
+*.png binary
+*.jpg binary
+*.pdf binary
