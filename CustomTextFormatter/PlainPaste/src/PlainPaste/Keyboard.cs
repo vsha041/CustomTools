@@ -60,11 +60,26 @@ internal static class Keyboard
         }
     }
 
-    public static bool SendPaste() => Send(PasteStrokes(HeldModifierKeys()));
-
-    private static bool Send(List<KeyStroke> strokes)
+    public static bool SendPaste()
     {
-        var inputs = strokes.Select(stroke => new INPUT
+        var size = Marshal.SizeOf<INPUT>();
+        // .NET prepares each method when it is first used, which takes a few milliseconds. Sending nothing,
+        // and going through the loop twice, gets that done before the moment that counts.
+        SendInput(0, [], size);
+        for (var pass = 1; ; pass++)
+        {
+            var held = HeldModifierKeys();
+            var inputs = ToInputs(PasteStrokes(held));
+            var changed = !held.SequenceEqual(HeldModifierKeys());
+            // If a key was let go or pressed in the meantime, V alone would type a letter. So start again.
+            if (pass == 1 || changed) continue;
+            // One call, so no real key press can land in the middle.
+            return SendInput((uint)inputs.Length, inputs, size) == inputs.Length;
+        }
+    }
+
+    private static INPUT[] ToInputs(List<KeyStroke> strokes) =>
+        [.. strokes.Select(stroke => new INPUT
         {
             type = INPUT_KEYBOARD,
             u = new InputUnion
@@ -78,8 +93,5 @@ internal static class Keyboard
                             ? KEYEVENTF_EXTENDEDKEY : 0),
                 },
             },
-        }).ToArray();
-        // One call, so no real key press can land in the middle.
-        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
-    }
+        })];
 }

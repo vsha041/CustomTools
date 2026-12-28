@@ -671,7 +671,7 @@ The eight modifier keys, in this order: `LControlKey`, `RControlKey` (Ctrl), `LS
 | `static List<Keys> HeldModifierKeys()` | Those of the eight for which `GetAsyncKeyState` returns a negative number, which means "down now". |
 | `static Modifiers HeldModifiers()` | The same, combined into one `Modifiers` value. |
 | `internal static List<KeyStroke> PasteStrokes(IReadOnlyCollection<Keys> held)` | See below. |
-| `static bool SendPaste()` | Sends `PasteStrokes(HeldModifierKeys())` with `SendInput`. |
+| `static bool SendPaste()` | Sends the strokes for the keys that are held now. See **Sending** below. |
 
 **Why `PasteStrokes` is needed.** The user can still be holding the hotkey's keys when the app pastes. With a hotkey such as Ctrl+Shift+F9, simply typing Ctrl+V would reach the other app as Ctrl+Shift+V. So the app must let go of the extra keys, type Ctrl+V, and press the extra keys again, because the user's fingers are still on them. Also, letting go of Win or Alt without another key in between opens Start or a menu. Tapping the mask key prevents that.
 
@@ -688,7 +688,15 @@ The eight modifier keys, in this order: `LControlKey`, `RControlKey` (Ctrl), `LS
 
 For example, with the left Ctrl and left Shift keys held, the result is: LShift up, V down, V up, LShift down.
 
-**Sending.** Turn each stroke into an `INPUT` with `type = INPUT_KEYBOARD` and these `ki` values: `wVk` = the key, `wScan` = `MapVirtualKeyW(key, 0)`, `dwFlags` = `KEYEVENTF_KEYUP` when going up, plus `KEYEVENTF_EXTENDEDKEY` for `RControlKey`, `RMenu`, `LWin` and `RWin`. Send all strokes in **one** `SendInput` call, so that no real key press can land in the middle. The size argument is `Marshal.SizeOf<INPUT>()`. Return true when the result equals the number of strokes.
+**Sending.** A private method `ToInputs(List<KeyStroke> strokes)` turns each stroke into an `INPUT` with `type = INPUT_KEYBOARD` and these `ki` values: `wVk` = the key, `wScan` = `MapVirtualKeyW(key, 0)`, `dwFlags` = `KEYEVENTF_KEYUP` when going up, plus `KEYEVENTF_EXTENDEDKEY` for `RControlKey`, `RMenu`, `LWin` and `RWin`.
+
+`SendPaste` must not use an old list of held keys. If the user lets go of Ctrl while the strokes are being prepared, the other app gets V alone and types the letter v, and Shift stays stuck. The first call of a method in .NET takes a few milliseconds, so this really happens on the first paste. Therefore:
+
+1. Put `Marshal.SizeOf<INPUT>()` in a variable `size`, and call `SendInput(0, [], size)`. This sends nothing. It only gets `SendInput` ready.
+2. Start the loop `for (var pass = 1; ; pass++)`. Points 3 to 5 are inside it.
+3. Get `held` from `HeldModifierKeys()`, and prepare the inputs with `ToInputs(PasteStrokes(held))`.
+4. Call `HeldModifierKeys()` again and compare the result with `held`, using `SequenceEqual`. If `pass` is 1 or the lists are different, use `continue`. The first pass never sends anything. It only gets the methods ready.
+5. Otherwise send all inputs in **one** `SendInput` call, so that no real key press can land in the middle. Return true when the result equals the number of inputs.
 
 Don't use `SendKeys`.
 
@@ -1109,7 +1117,7 @@ Start `artifacts\PlainPaste\PlainPaste.exe` and repeat manual checks 2 to 4.
 | The hotkey does nothing | Another app may own it. Open the options and read the information text. Try Ctrl+Alt+F9. |
 | The text is pasted with formatting | The app pasted although the result was `Busy`, or the target app got other keys together with Ctrl+V. Check sections 6.3 and 9.3. |
 | `SendInput` returns 0 | Usually a wrong size. Compare `INPUT`, `InputUnion` and `MOUSEINPUT` with section 4.5. It also happens when the target runs as administrator. |
-| Shift seems stuck after a paste | The app presses Shift again although it isn't held. `held` must come from `HeldModifierKeys()` at the moment of sending (section 6.3). |
+| Shift seems stuck after a paste, or the letter v is typed | Tap Shift once to free it. The app used an old list of held keys: compare `SendPaste` with section 6.3, including the first pass and the second check. With a hotkey such as Ctrl+Shift+F9, it can still happen very rarely after a very quick tap. |
 | The text goes to the wrong window, or nowhere | `GetForegroundWindow()` must be called before any `await` in `RunAsync` (section 9.3). |
 | The app crashes or hangs after an `await` | The third line in section 9.4, step 1 is missing, or `ConfigureAwait(false)` is used. |
 | The options window has no margin | Put the padding on the `TableLayoutPanel`, not on the form (section 8). |
