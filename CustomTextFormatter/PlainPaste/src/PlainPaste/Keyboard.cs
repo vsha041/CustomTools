@@ -8,9 +8,6 @@ internal readonly record struct KeyStroke(Keys Key, bool Up);
 /// <summary>Reads which modifiers are held, and types Ctrl+V.</summary>
 internal static class Keyboard
 {
-    /// <summary>Marks the keys this app types itself, so its own hook lets them through.</summary>
-    public const nuint OwnInput = 0x504C_5054;
-
     /// <summary>
     /// A key code that means nothing to any app. Typed while Windows or Alt is held, it stops Windows from
     /// opening Start, or an app from opening its menu, when that key is let go.
@@ -65,8 +62,6 @@ internal static class Keyboard
 
     public static bool SendPaste() => Send(PasteStrokes(HeldModifierKeys()));
 
-    public static void SendMask() => Send([new(MaskKey, Up: false), new(MaskKey, Up: true)]);
-
     private static bool Send(List<KeyStroke> strokes)
     {
         var inputs = strokes.Select(stroke => new INPUT
@@ -81,7 +76,6 @@ internal static class Keyboard
                     dwFlags = (stroke.Up ? KEYEVENTF_KEYUP : 0)
                         | (stroke.Key is Keys.RControlKey or Keys.RMenu or Keys.LWin or Keys.RWin
                             ? KEYEVENTF_EXTENDEDKEY : 0),
-                    dwExtraInfo = OwnInput,
                 },
             },
         }).ToArray();

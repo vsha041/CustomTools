@@ -7,9 +7,9 @@ internal sealed class OptionsForm : Form
     private const string CaptureText = "Press a &hotkey...";
 
     private readonly Settings _settings;
-    private readonly HotkeyListener _listener;
+    private readonly Func<Hotkey, bool> _isFree;
+    private readonly Action<bool> _suspendHotkey;
     private readonly Action<Settings> _apply;
-    private KeyboardHook? _capture;
 
     private readonly CheckBox _ctrl = Check("&Ctrl");
     private readonly CheckBox _alt = Check("&Alt");
@@ -27,14 +27,14 @@ internal sealed class OptionsForm : Form
     {
         AutoSize = true, Text = "&Immediate: paste while the keys are still held down",
     };
-    private readonly CheckBox _resetHook =
-        Check("Re&new hotkey detection every 3 seconds (only if the hotkey sometimes stops working)");
 
+    /// <param name="suspendHotkey">True switches the current hotkey off, false switches it on again.</param>
     /// <param name="apply">Makes the settings active and saves them; throws when that fails.</param>
-    public OptionsForm(Settings settings, HotkeyListener listener, Action<Settings> apply)
+    public OptionsForm(Settings settings, Func<Hotkey, bool> isFree, Action<bool> suspendHotkey, Action<Settings> apply)
     {
         _settings = settings;
-        _listener = listener;
+        _isFree = isFree;
+        _suspendHotkey = suspendHotkey;
         _apply = apply;
 
         SuspendLayout();
@@ -66,7 +66,6 @@ internal sealed class OptionsForm : Form
             Group("Hotkey", Row(_ctrl, _alt, _shift, _win, _key, _captureButton), infoBox),
             Group("When the hotkey is pressed", _paste),
             Group("When to paste", _reliable, _immediate),
-            _resetHook,
             buttons);
         content.Padding = new Padding(12);
         Controls.Add(content);
@@ -76,7 +75,6 @@ internal sealed class OptionsForm : Form
         _paste.Checked = settings.Paste;
         _immediate.Checked = settings.PasteTiming == PasteTiming.Immediate;
         _reliable.Checked = !_immediate.Checked;
-        _resetHook.Checked = settings.ResetHook;
 
         foreach (var box in new[] { _ctrl, _alt, _shift, _win, _paste }) box.CheckedChanged += (_, _) => ShowInfo();
         _key.SelectedIndexChanged += (_, _) => ShowInfo();
@@ -86,10 +84,19 @@ internal sealed class OptionsForm : Form
         ShowInfo();
     }
 
-    private Hotkey SelectedHotkey => new(
-        (_ctrl.Checked ? Modifiers.Ctrl : 0) | (_alt.Checked ? Modifiers.Alt : 0)
-        | (_shift.Checked ? Modifiers.Shift : 0) | (_win.Checked ? Modifiers.Win : 0),
-        KeyNames.KeyOf(_key.Text) ?? Keys.None);
+    internal bool IsCapturing { get; private set; }
+
+    internal string InfoText => _info.Text;
+
+    internal Settings SelectedSettings => _settings with
+    {
+        Hotkey = new Hotkey(
+            (_ctrl.Checked ? Modifiers.Ctrl : 0) | (_alt.Checked ? Modifiers.Alt : 0)
+            | (_shift.Checked ? Modifiers.Shift : 0) | (_win.Checked ? Modifiers.Win : 0),
+            KeyNames.KeyOf(_key.Text) ?? Keys.None),
+        Paste = _paste.Checked,
+        PasteTiming = _immediate.Checked ? PasteTiming.Immediate : PasteTiming.Reliable,
+    };
 
     private void ShowHotkey(Hotkey hotkey)
     {
@@ -102,67 +109,67 @@ internal sealed class OptionsForm : Form
 
     private void ShowInfo()
     {
-        var hotkey = SelectedHotkey;
-        if (HotkeyRules.BlockReason(hotkey) is { } reason)
+        if (IsCapturing) return;
+        var selected = SelectedSettings;
+        if (HotkeyRules.BlockReason(selected.Hotkey) is { } reason)
         {
             _info.Text = reason;
             return;
         }
 
-        var lines = HotkeyRules.Warnings(hotkey, _paste.Checked).ToList();
-        if (!_listener.IsFree(hotkey))
-            lines.Add("Windows or another app already uses it. PlainPaste will take it over while it runs.");
-        _info.Text = lines.Count == 0 ? $"{hotkey} is free to use." : string.Join(Environment.NewLine, lines);
+        var lines = HotkeyRules.Warnings(selected.Hotkey, selected.Paste).ToList();
+        lines.Add(_isFree(selected.Hotkey)
+            ? $"{selected.Hotkey} is available."
+            : $"Windows or another app already uses {selected.Hotkey}. Choose another one.");
+        _info.Text = string.Join(Environment.NewLine, lines);
     }
 
-    private void ToggleCapture()
+    internal void ToggleCapture()
     {
-        if (_capture is not null)
+        if (IsCapturing)
         {
             StopCapture();
             return;
         }
-
-        try
-        {
-            // Runs on the hook's thread, so hand the result over to this window's thread.
-            _capture = new KeyboardHook(pressed =>
-            {
-                BeginInvoke(() => OnCaptured(pressed));
-                return true;
-            });
-        }
-        catch (Win32Exception e)
-        {
-            ShowError($"The keyboard can't be read: {e.Message}");
-            return;
-        }
+        IsCapturing = true;
+        _suspendHotkey(true);
         _captureButton.Text = "Cancel (Esc)";
-        _info.Text = "Press the keys you want to use.";
-    }
-
-    private void OnCaptured(Hotkey pressed)
-    {
-        if (_capture is null) return;
-        StopCapture();
-        if (pressed == new Hotkey(Modifiers.None, Keys.Escape)) return;
-        if (KeyNames.NameOf(pressed.Key) is null) _info.Text = "That key can't be used in a hotkey.";
-        else ShowHotkey(pressed);
+        _info.Text = "Press the keys you want to use. For a hotkey with the Windows key, use the boxes above.";
     }
 
     private void StopCapture()
     {
-        if (_capture is null) return;
-        _capture.Dispose();
-        _capture = null;
+        if (!IsCapturing) return;
+        IsCapturing = false;
+        _suspendHotkey(false);
         _captureButton.Text = CaptureText;
         ShowInfo();
     }
 
+    /// <summary>Sees keys such as Tab and Enter before the controls do, but only while this window is active.</summary>
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
+        CaptureKey(keyData) || base.ProcessCmdKey(ref msg, keyData);
+
+    internal bool CaptureKey(Keys keyData)
+    {
+        if (!IsCapturing) return false;
+        var key = keyData & Keys.KeyCode;
+        if (Keyboard.IsModifier(key)) return true;
+
+        var modifiers = (keyData.HasFlag(Keys.Control) ? Modifiers.Ctrl : 0)
+            | (keyData.HasFlag(Keys.Alt) ? Modifiers.Alt : 0)
+            | (keyData.HasFlag(Keys.Shift) ? Modifiers.Shift : 0);
+        StopCapture();
+        if (key == Keys.Escape && modifiers == 0) return true;
+        if (KeyNames.NameOf(key) is null) _info.Text = "That key can't be used in a hotkey.";
+        else ShowHotkey(new Hotkey(modifiers, key));
+        return true;
+    }
+
     private void Save()
     {
-        var hotkey = SelectedHotkey;
-        if (HotkeyRules.BlockReason(hotkey) is { } reason)
+        var selected = SelectedSettings;
+        if (HotkeyRules.BlockReason(selected.Hotkey) is { } reason)
         {
             ShowError(reason);
             return;
@@ -170,13 +177,7 @@ internal sealed class OptionsForm : Form
 
         try
         {
-            _apply(_settings with
-            {
-                Hotkey = hotkey,
-                Paste = _paste.Checked,
-                PasteTiming = _immediate.Checked ? PasteTiming.Immediate : PasteTiming.Reliable,
-                ResetHook = _resetHook.Checked,
-            });
+            _apply(selected);
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException)
         {

@@ -18,7 +18,6 @@ internal sealed record Settings
     public Hotkey Hotkey { get; init; } = Hotkey.Default;
     public bool Paste { get; init; } = true;
     public PasteTiming PasteTiming { get; init; } = PasteTiming.Reliable;
-    public bool ResetHook { get; init; }
     public bool WelcomeShown { get; init; }
 
     private sealed class HotkeyConverter : JsonConverter<Hotkey>

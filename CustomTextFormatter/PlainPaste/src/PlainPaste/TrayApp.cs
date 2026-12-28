@@ -13,7 +13,6 @@ internal sealed class TrayApp : ApplicationContext
     private readonly SettingsStore _store;
     private readonly MessageWindow _window;
     private readonly HotkeyListener _listener;
-    private readonly System.Windows.Forms.Timer _resetTimer = new() { Interval = 3000 };
     private readonly System.Windows.Forms.Timer _spinTimer = new() { Interval = 40 };
     private readonly NotifyIcon? _tray;
     private readonly Icon _icon = AppIcon.Load(SystemInformation.SmallIconSize);
@@ -31,7 +30,6 @@ internal sealed class TrayApp : ApplicationContext
         _spin = AppIcon.CreateSpin(_icon);
         _window = new MessageWindow(OnMessage);
         _listener = new HotkeyListener(_window.Handle);
-        _resetTimer.Tick += (_, _) => _listener.ResetHook();
         _spinTimer.Tick += (_, _) => ShowNextSpinFrame();
 
         if (showIcon)
@@ -63,7 +61,6 @@ internal sealed class TrayApp : ApplicationContext
     private void StartListening()
     {
         _listener.Start(_settings.Hotkey);
-        _resetTimer.Enabled = _settings.ResetHook && _listener.UsesHook;
         if (_tray is not null) _tray.Text = $"PlainPaste ({_settings.Hotkey})\nClick to convert the clipboard";
     }
 
@@ -160,11 +157,26 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_options is null)
         {
-            _options = new OptionsForm(_settings, _listener, Apply);
+            _options = new OptionsForm(_settings, _listener.IsFree, SuspendHotkey, Apply);
             _options.FormClosed += (_, _) => _options = null;
             _options.Show();
         }
         _options.Activate();
+    }
+
+    /// <summary>The hotkey must not fire while the user is choosing a new one.</summary>
+    private void SuspendHotkey(bool suspend)
+    {
+        _listener.Stop();
+        if (suspend) return;
+        try
+        {
+            StartListening();
+        }
+        catch (Win32Exception)
+        {
+            // It was unavailable before as well; the options window says so.
+        }
     }
 
     /// <summary>Called by the options window. Throws when the hotkey or the file is refused.</summary>
@@ -180,7 +192,7 @@ internal sealed class TrayApp : ApplicationContext
         catch
         {
             _settings = previous;
-            StartListening();
+            SuspendHotkey(false);
             throw;
         }
     }
@@ -200,7 +212,6 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (disposing)
         {
-            _resetTimer.Dispose();
             _spinTimer.Dispose();
             _options?.Dispose();
             _about?.Dispose();

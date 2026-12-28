@@ -26,7 +26,6 @@ public class SettingsTests
             Hotkey = new Hotkey(Modifiers.Ctrl | Modifiers.Alt, Keys.OemPipe),
             Paste = false,
             PasteTiming = PasteTiming.Immediate,
-            ResetHook = true,
             WelcomeShown = true,
         };
         _store.Save(settings);

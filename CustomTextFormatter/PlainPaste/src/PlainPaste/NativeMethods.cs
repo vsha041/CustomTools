@@ -6,12 +6,7 @@ namespace PlainPaste;
 internal static class NativeMethods
 {
     public const int WM_HOTKEY = 0x0312;
-    public const int WM_KEYDOWN = 0x0100;
-    public const int WM_SYSKEYDOWN = 0x0104;
-    public const uint WM_QUIT = 0x0012;
-    public const uint WM_APP = 0x8000;
     public const uint MOD_NOREPEAT = 0x4000;
-    public const int WH_KEYBOARD_LL = 13;
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_EXTENDEDKEY = 1;
     public const uint KEYEVENTF_KEYUP = 2;
@@ -22,34 +17,13 @@ internal static class NativeMethods
     public const uint GMEM_MOVEABLE = 2;
     public static readonly nint HWND_BROADCAST = 0xFFFF;
 
-    // ---- Hotkeys, hook and input ----
+    // ---- Hotkeys and input ----
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool RegisterHotKey(nint hWnd, int id, uint modifiers, uint vk);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(nint hWnd, int id);
-
-    public delegate nint HookProc(int code, nint wParam, nint lParam);
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct KBDLLHOOKSTRUCT
-    {
-        public uint vkCode;
-        public uint scanCode;
-        public uint flags;
-        public uint time;
-        public nuint dwExtraInfo;
-    }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern nint SetWindowsHookExW(int idHook, HookProc proc, nint module, uint threadId);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool UnhookWindowsHookEx(nint hook);
-
-    [DllImport("user32.dll")]
-    public static extern nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
 
     [DllImport("user32.dll")]
     public static extern short GetAsyncKeyState(int vk);
@@ -101,36 +75,11 @@ internal static class NativeMethods
 
     // ---- Messages ----
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct MSG
-    {
-        public nint hwnd;
-        public uint message;
-        public nint wParam, lParam;
-        public uint time;
-        public int x, y;
-    }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern int GetMessageW(out MSG msg, nint hWnd, uint min, uint max);
-
-    [DllImport("user32.dll")]
-    public static extern bool PeekMessageW(out MSG msg, nint hWnd, uint min, uint max, uint remove);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool PostThreadMessageW(uint threadId, uint message, nint wParam, nint lParam);
-
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool PostMessageW(nint hWnd, uint message, nint wParam, nint lParam);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern uint RegisterWindowMessageW(string name);
-
-    [DllImport("kernel32.dll")]
-    public static extern uint GetCurrentThreadId();
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    public static extern nint GetModuleHandleW(string? name);
 
     // ---- Clipboard ----
 
