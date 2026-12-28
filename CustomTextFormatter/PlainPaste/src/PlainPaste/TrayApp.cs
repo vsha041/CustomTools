@@ -11,7 +11,6 @@ internal sealed class TrayApp : ApplicationContext
     public static readonly uint ExitMessage = RegisterWindowMessageW("PlainPaste.Exit");
 
     private readonly SettingsStore _store;
-    private readonly StartupEntry _startup;
     private readonly MessageWindow _window;
     private readonly HotkeyListener _listener;
     private readonly System.Windows.Forms.Timer _resetTimer = new() { Interval = 3000 };
@@ -25,10 +24,9 @@ internal sealed class TrayApp : ApplicationContext
     private AboutForm? _about;
     private bool _working;
 
-    public TrayApp(SettingsStore store, StartupEntry startup, bool showIcon)
+    public TrayApp(SettingsStore store, bool showIcon)
     {
         _store = store;
-        _startup = startup;
         _settings = store.Load();
         _spin = AppIcon.CreateSpin(_icon);
         _window = new MessageWindow(OnMessage);
@@ -93,7 +91,6 @@ internal sealed class TrayApp : ApplicationContext
                 return;
             }
 
-            if (_settings.Sound) Sound.Play();
             _spinFrame = 0;
             _spinTimer.Start();
             if (paste) await Converter.PasteAsync(target, _settings.PasteTiming);
@@ -163,7 +160,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_options is null)
         {
-            _options = new OptionsForm(_settings, _startup, _listener, Apply);
+            _options = new OptionsForm(_settings, _listener, Apply);
             _options.FormClosed += (_, _) => _options = null;
             _options.Show();
         }

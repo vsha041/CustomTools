@@ -16,7 +16,7 @@ internal enum Modifiers
 /// <summary>A key plus the modifiers held with it. Written as text such as "Ctrl+Shift+V".</summary>
 internal readonly record struct Hotkey(Modifiers Modifiers, Keys Key)
 {
-    public static readonly Hotkey Default = new(Modifiers.Win, Keys.V);
+    public static readonly Hotkey Default = new(Modifiers.Win, Keys.Y);
 
     public override string ToString()
     {

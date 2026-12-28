@@ -45,10 +45,13 @@ public class HotkeyTests
     }
 
     [Test]
-    public void TheDefaultHotkeyIsAllowedAndMentionsTheClipboardHistory()
+    public void TheDefaultIsWinYWhichNeedsNoWarningUnlikeWinV()
     {
+        Assert.That(Hotkey.Default, Is.EqualTo(new Hotkey(Modifiers.Win, Keys.Y)));
         Assert.That(HotkeyRules.BlockReason(Hotkey.Default), Is.Null);
-        Assert.That(HotkeyRules.Warnings(Hotkey.Default, paste: true), Has.One.Contains("clipboard history"));
+        Assert.That(HotkeyRules.Warnings(Hotkey.Default, paste: true), Is.Empty);
+        Assert.That(HotkeyRules.Warnings(new Hotkey(Modifiers.Win, Keys.V), paste: true),
+            Has.One.Contains("clipboard history"));
     }
 
     [TestCase("X", true)]

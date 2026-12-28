@@ -17,7 +17,6 @@ internal sealed record Settings
     [JsonConverter(typeof(HotkeyConverter))]
     public Hotkey Hotkey { get; init; } = Hotkey.Default;
     public bool Paste { get; init; } = true;
-    public bool Sound { get; init; } = true;
     public PasteTiming PasteTiming { get; init; } = PasteTiming.Reliable;
     public bool ResetHook { get; init; }
     public bool WelcomeShown { get; init; }

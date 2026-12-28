@@ -7,7 +7,6 @@ internal sealed class OptionsForm : Form
     private const string CaptureText = "Press a &hotkey...";
 
     private readonly Settings _settings;
-    private readonly StartupEntry _startup;
     private readonly HotkeyListener _listener;
     private readonly Action<Settings> _apply;
     private KeyboardHook? _capture;
@@ -20,7 +19,6 @@ internal sealed class OptionsForm : Form
     private readonly Button _captureButton = new() { AutoSize = true, Text = CaptureText };
     private readonly Label _info = new() { Dock = DockStyle.Fill };
     private readonly CheckBox _paste = Check("&Paste the plain text into the active window");
-    private readonly CheckBox _sound = Check("P&lay a sound");
     private readonly RadioButton _reliable = new()
     {
         AutoSize = true, Text = "&Reliable: if the hotkey uses the Windows key, paste once you let go of it",
@@ -31,13 +29,11 @@ internal sealed class OptionsForm : Form
     };
     private readonly CheckBox _resetHook =
         Check("Re&new hotkey detection every 3 seconds (only if the hotkey sometimes stops working)");
-    private readonly CheckBox _startAtSignIn = Check("Start PlainPaste when I si&gn in");
 
     /// <param name="apply">Makes the settings active and saves them; throws when that fails.</param>
-    public OptionsForm(Settings settings, StartupEntry startup, HotkeyListener listener, Action<Settings> apply)
+    public OptionsForm(Settings settings, HotkeyListener listener, Action<Settings> apply)
     {
         _settings = settings;
-        _startup = startup;
         _listener = listener;
         _apply = apply;
 
@@ -68,10 +64,9 @@ internal sealed class OptionsForm : Form
 
         var content = Column(
             Group("Hotkey", Row(_ctrl, _alt, _shift, _win, _key, _captureButton), infoBox),
-            Group("When the hotkey is pressed", _paste, _sound),
+            Group("When the hotkey is pressed", _paste),
             Group("When to paste", _reliable, _immediate),
             _resetHook,
-            _startAtSignIn,
             buttons);
         content.Padding = new Padding(12);
         Controls.Add(content);
@@ -79,11 +74,9 @@ internal sealed class OptionsForm : Form
 
         ShowHotkey(settings.Hotkey);
         _paste.Checked = settings.Paste;
-        _sound.Checked = settings.Sound;
         _immediate.Checked = settings.PasteTiming == PasteTiming.Immediate;
         _reliable.Checked = !_immediate.Checked;
         _resetHook.Checked = settings.ResetHook;
-        _startAtSignIn.Checked = startup.IsEnabled;
 
         foreach (var box in new[] { _ctrl, _alt, _shift, _win, _paste }) box.CheckedChanged += (_, _) => ShowInfo();
         _key.SelectedIndexChanged += (_, _) => ShowInfo();
@@ -181,11 +174,9 @@ internal sealed class OptionsForm : Form
             {
                 Hotkey = hotkey,
                 Paste = _paste.Checked,
-                Sound = _sound.Checked,
                 PasteTiming = _immediate.Checked ? PasteTiming.Immediate : PasteTiming.Reliable,
                 ResetHook = _resetHook.Checked,
             });
-            if (_startAtSignIn.Checked != _startup.IsEnabled && !SaveStartup()) return;
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException)
         {
@@ -193,22 +184,6 @@ internal sealed class OptionsForm : Form
             return;
         }
         Close();
-    }
-
-    private bool SaveStartup()
-    {
-        if (!_startAtSignIn.Checked)
-        {
-            _startup.Disable();
-            return true;
-        }
-
-        _startup.Enable();
-        if (!_startup.IsTurnedOffInWindows) return true;
-        ShowError("PlainPaste is switched off in Windows' own list of startup apps. Switch it on there:"
-            + " open Task Manager (Ctrl+Shift+Esc) and go to Startup apps.");
-        _startAtSignIn.Checked = false;
-        return false;
     }
 
     private void ShowError(string text) =>

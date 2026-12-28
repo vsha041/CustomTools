@@ -28,8 +28,7 @@ internal sealed class AboutForm : Form
             AutoSize = true,
             Margin = new Padding(3, 6, 3, 12),
             Text = $"Version {Application.ProductVersion}\n\n"
-                + "Turns the clipboard into plain text, and pastes it, with one hotkey.\n"
-                + "Inspired by PureText by Steve Miller; not affiliated with it.",
+                + "Turns the clipboard into plain text, and pastes it, with one hotkey.",
         });
         layout.Controls.Add(close);
         Controls.Add(layout);

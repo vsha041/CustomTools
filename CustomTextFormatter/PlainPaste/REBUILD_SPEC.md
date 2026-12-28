@@ -2,7 +2,7 @@
 
 **Purpose.** Build one small Windows desktop app, PlainPaste, from an empty folder on a Windows 11 computer without admin rights, using Visual Studio, the .NET 10 SDK and GitHub Copilot in agent mode. This document is complete: no other source code, sample or conversation is needed.
 
-**What the app does.** The user copies formatted text (from a web page, Word, an email) and presses **Ctrl+Shift+V**. PlainPaste replaces the clipboard with the same text without formatting and pastes it into the window the user is working in. It sits in the system tray.
+**What the app does.** The user copies formatted text (from a web page, Word, an email) and presses **Win+Y**. PlainPaste replaces the clipboard with the same text without formatting and pastes it into the window the user is working in. It sits in the system tray.
 
 **Contents**
 
@@ -400,7 +400,7 @@ TestResults/
 
 | Member | Behaviour |
 | --- | --- |
-| `static readonly Hotkey Default` | Ctrl+Shift+V |
+| `static readonly Hotkey Default` | Win+Y |
 | `override string ToString()` | The held modifiers, always in the order `Ctrl`, `Alt`, `Shift`, `Win`, then the key's name, joined by `+` without spaces. Example: `Ctrl+Alt+Shift+Win+F9`. A key without a name is written as `0x` and two hex digits. |
 | `static bool TryParse([NotNullWhen(true)] string? text, out Hotkey hotkey)` | The reverse. See the steps below. Needs `using System.Diagnostics.CodeAnalysis;`. |
 
@@ -565,7 +565,7 @@ JSON options: `WriteIndented = true`, a `JsonStringEnumConverter`, and `Encoder 
 
 ```json
 {
-  "Hotkey": "Ctrl+Shift+V",
+  "Hotkey": "Win+Y",
   "Paste": true,
   "PasteTiming": "Reliable",
   "WelcomeShown": false
@@ -673,7 +673,7 @@ The eight modifier keys, in this order: `LControlKey`, `RControlKey` (Ctrl), `LS
 | `internal static List<KeyStroke> PasteStrokes(IReadOnlyCollection<Keys> held)` | See below. |
 | `static bool SendPaste()` | Sends `PasteStrokes(HeldModifierKeys())` with `SendInput`. |
 
-**Why `PasteStrokes` is needed.** When the hotkey fires, the user is still holding Ctrl and Shift. Simply typing Ctrl+V would reach the app as Ctrl+Shift+V. So the app must let go of the extra keys, type Ctrl+V, and press the extra keys again, because the user's fingers are still on them. Also, letting go of Win or Alt without another key in between opens Start or a menu. Tapping the mask key prevents that.
+**Why `PasteStrokes` is needed.** The user can still be holding the hotkey's keys when the app pastes. With a hotkey such as Ctrl+Shift+F9, simply typing Ctrl+V would reach the other app as Ctrl+Shift+V. So the app must let go of the extra keys, type Ctrl+V, and press the extra keys again, because the user's fingers are still on them. Also, letting go of Win or Alt without another key in between opens Start or a menu. Tapping the mask key prevents that.
 
 `PasteStrokes` builds this list:
 
@@ -686,7 +686,7 @@ The eight modifier keys, in this order: `LControlKey`, `RControlKey` (Ctrl), `LS
 7. Each key in `inTheWay`: down.
 8. If `needsMask`: mask key down, mask key up.
 
-For the default hotkey, with the left Ctrl and left Shift keys held, the result is: LShift up, V down, V up, LShift down.
+For example, with the left Ctrl and left Shift keys held, the result is: LShift up, V down, V up, LShift down.
 
 **Sending.** Turn each stroke into an `INPUT` with `type = INPUT_KEYBOARD` and these `ki` values: `wVk` = the key, `wScan` = `MapVirtualKeyW(key, 0)`, `dwFlags` = `KEYEVENTF_KEYUP` when going up, plus `KEYEVENTF_EXTENDEDKEY` for `RControlKey`, `RMenu`, `LWin` and `RWin`. Send all strokes in **one** `SendInput` call, so that no real key press can land in the middle. The size argument is `Marshal.SizeOf<INPUT>()`. Return true when the result equals the number of strokes.
 
@@ -698,7 +698,7 @@ Don't use `SendKeys`.
 
 **`static async Task<bool> PasteAsync(nint target, PasteTiming timing)`**
 
-1. If `timing` is `Reliable` and the Win key is held: wait until **no** modifier key is held, checking every 10 ms with `await Task.Delay`. Give up and return false after 10 seconds. (Hotkeys without the Win key, like the default, never wait.)
+1. If `timing` is `Reliable` and the Win key is held: wait until **no** modifier key is held, checking every 10 ms with `await Task.Delay`. Give up and return false after 10 seconds. (So the default, Win+Y, pastes when the user lets go of the Windows key. Hotkeys without the Windows key never wait.)
 2. If `target` is 0, or `GetForegroundWindow()` is no longer `target`, return false. The user has moved to another window, and the text must not land there.
 3. Return `Keyboard.SendPaste()`.
 
@@ -813,7 +813,6 @@ Title `About PlainPaste`. An auto-sized `TableLayoutPanel` with one column and a
    Version 1.0.0
 
    Turns the clipboard into plain text, and pastes it, with one hotkey.
-   Inspired by PureText by Steve Miller; not affiliated with it.
    ```
 
 3. A `Close` button on the right. It is both the `AcceptButton` and the `CancelButton`, and its `Click` handler calls `Close()`.
@@ -952,7 +951,7 @@ A public test method can't have a parameter of an `internal` type (compiler erro
 | `ReadingIsForgiving` | 2 | `"win+v"` gives Win and V. `" Shift + Ctrl + F9 "` gives Ctrl, Shift and F9. |
 | `NonsenseIsRejected` | 6 | `TryParse` returns false for `null`, `""`, `"Ctrl"`, `"Ctrl+"`, `"Hyper+V"`, `"Ctrl+Banana"`. |
 | `HotkeysThatCannotWorkAreBlocked` | 4 | `BlockReason` isn't null for `"Ctrl+V"`, `"Ctrl+Win+V"`, `"Win+L"`, `"Ctrl+Alt+Delete"`. |
-| `TheDefaultHotkeyIsCtrlShiftV` | 1 | `Hotkey.Default` is Ctrl+Shift+V, its `BlockReason` is null, and exactly one of its warnings (with `paste: true`) contains `paste without formatting`. |
+| `TheDefaultIsWinYWhichNeedsNoWarningUnlikeWinV` | 1 | `Hotkey.Default` is Win+Y, its `BlockReason` is null, and it has no warnings (with `paste: true`). For Win+V, exactly one warning contains `clipboard history`. |
 | `WarnsAboutKeysUsedForTyping` | 5 | Whether any warning (with `paste: true`) contains `typing`. `"X"`: yes. `"Shift+X"`: yes. `"Shift+;"`: yes. `"Ctrl+Shift+X"`: no. `"F9"`: no. |
 | `WarnsAboutAltAloneOnlyWhenPasting` | 1 | Alt+F9 has a warning with `paste: true` and none with `paste: false`. |
 | `EveryCommonUseIsWrittenTheWayHotkeysAreWritten` | 1 | Gets the private field `CommonUses` by reflection (`BindingFlags.NonPublic` and `BindingFlags.Static`). Every key in it can be parsed, and writing it again gives the same text. This catches entries such as `Win+Shift+S`, which could never match. |
@@ -1036,9 +1035,9 @@ Put `[Apartment(ApartmentState.STA)]` on the class, because forms need it. A hel
 | Test | Cases | What it checks |
 | --- | ---: | --- |
 | `ShowsTheSettingsItWasGiven` | 1 | `SelectedSettings` equals the settings given, for the defaults and for: Alt+Win+F9, `Paste` false, `Immediate`, `WelcomeShown` true. |
-| `SaysWhetherTheHotkeyIsAvailable` | 2 | With the default settings, `InfoText` contains `paste without formatting`, and also `Ctrl+Shift+V is available.` when free, or `already uses Ctrl+Shift+V` when not. |
+| `SaysWhetherTheHotkeyIsAvailable` | 2 | With the default settings, `InfoText` contains `Win+Y is available.` when free, or `already uses Win+Y` when not. |
 | `CapturesThePressedHotkey` | 1 | The steps below. |
-| `EscAndUnsupportedKeysKeepTheOldHotkey` | 2 | After `ToggleCapture`, `CaptureKey` with `Keys.Escape` and with `Keys.Apps` returns true, ends the capture and keeps Ctrl+Shift+V. `InfoText` contains `available` after Esc and `can't be used` after Apps. |
+| `EscAndUnsupportedKeysKeepTheOldHotkey` | 2 | After `ToggleCapture`, `CaptureKey` with `Keys.Escape` and with `Keys.Apps` returns true, ends the capture and keeps Win+Y. `InfoText` contains `available` after Esc and `can't be used` after Apps. |
 
 `CapturesThePressedHotkey` starts with the default settings and records the values passed to `suspendHotkey`:
 
@@ -1053,15 +1052,15 @@ The person does these after stage 6, with the app started from Visual Studio (Ct
 
 | # | Do | Expect |
 | ---: | --- | --- |
-| 1 | Start the app. | The welcome message names Ctrl+Shift+V. A teal icon with a T is in the tray, perhaps behind the small arrow. No admin prompt. |
-| 2 | Copy a bold, coloured heading from a web page. Press Ctrl+Shift+V in Word or a new Outlook email. | The text arrives once, without the web page's formatting. The tray icon turns around once. |
+| 1 | Start the app. | The welcome message names Win+Y. A teal icon with a T is in the tray, perhaps behind the small arrow. No admin prompt. |
+| 2 | Copy a bold, coloured heading from a web page. Press Win+Y in Word or a new Outlook email, and let go. | The text arrives once, when you let go, without the web page's formatting. The Start menu doesn't open. The tray icon turns around once. |
 | 3 | Type a few letters right after the paste. | Normal letters: no capitals and no shortcuts. No modifier key is stuck. |
 | 4 | Press Ctrl+V in the same place. | The plain text is pasted again. |
 | 5 | Copy a heading again, left-click the tray icon, then press Ctrl+V in Word. | Plain text. The click itself pasted nothing. |
-| 6 | Take a picture with Win+Shift+S, then press Ctrl+Shift+V in Word or Paint. | The picture is pasted, unchanged. |
+| 6 | Take a picture with Win+Shift+S, then press Win+Y in Word or Paint. | The picture is pasted, unchanged. |
 | 7 | Press Win+V. | The normal Windows clipboard history, not PlainPaste. |
 | 8 | Start the app a second time. | The options of the running app open. There is still one tray icon. |
-| 9 | In the options, click **Press a hotkey...** and press Ctrl+Alt+F9. Click OK. | Ctrl+Alt+F9 works at once, and Ctrl+Shift+V no longer triggers PlainPaste. Change it back afterwards. |
+| 9 | In the options, click **Press a hotkey...** and press Ctrl+Alt+F9. Click OK. | Ctrl+Alt+F9 works at once, and Win+Y no longer triggers PlainPaste. Change it back afterwards with the boxes: only **Windows** ticked, and Y. |
 | 10 | In the options, choose only Windows and V. | The text says that Windows or another app already uses it. OK shows an error, and the old hotkey keeps working. |
 | 11 | Switch off **Paste the plain text** and press the hotkey. | Nothing is pasted, but a normal Ctrl+V then gives plain text. Switch it on again. |
 | 12 | Right-click the icon and open About. Then choose Exit. | Version 1.0.0 is shown. After Exit the icon is gone, and Task Manager shows no PlainPaste. |
@@ -1070,7 +1069,7 @@ The person does these after stage 6, with the app started from Visual Studio (Ct
 
 PlainPaste can't paste into a program that runs as administrator. Windows blocks that for every normal app, and it isn't a defect.
 
-While PlainPaste runs, other apps no longer receive Ctrl+Shift+V themselves.
+While PlainPaste runs, other apps no longer receive Win+Y themselves.
 
 ## 12. README and publishing
 
@@ -1108,7 +1107,7 @@ Start `artifacts\PlainPaste\PlainPaste.exe` and repeat manual checks 2 to 4.
 | `TypeInitializationException` in `KeyNames` | `All` must be declared above the dictionaries (section 5.1). |
 | `TaskDialog` fails, or the controls look old-fashioned | `app.manifest` isn't used. Compare it and `ApplicationManifest` with section 4. |
 | The hotkey does nothing | Another app may own it. Open the options and read the information text. Try Ctrl+Alt+F9. |
-| The text is pasted with formatting | The app pasted although the result was `Busy`, or the target app got Ctrl+Shift+V. Check sections 6.3 and 9.3. |
+| The text is pasted with formatting | The app pasted although the result was `Busy`, or the target app got other keys together with Ctrl+V. Check sections 6.3 and 9.3. |
 | `SendInput` returns 0 | Usually a wrong size. Compare `INPUT`, `InputUnion` and `MOUSEINPUT` with section 4.5. It also happens when the target runs as administrator. |
 | Shift seems stuck after a paste | The app presses Shift again although it isn't held. `held` must come from `HeldModifierKeys()` at the moment of sending (section 6.3). |
 | The text goes to the wrong window, or nowhere | `GetForegroundWindow()` must be called before any `await` in `RunAsync` (section 9.3). |
@@ -1125,7 +1124,7 @@ Check each line by opening the files or running the command.
 - [ ] A search of the `.cs` files in `src` finds none of these: `Registry`, `SetWindowsHookEx`, `HttpClient`, `Socket`, `SendKeys`, `Clipboard.Set`, `Clipboard.Get`, `ConfigureAwait`. It finds `Thread.Sleep` once, in `Program.cs`.
 - [ ] The app project has no `PackageReference`.
 - [ ] The manifest says `asInvoker`.
-- [ ] The default hotkey is Ctrl+Shift+V.
+- [ ] The default hotkey is Win+Y.
 - [ ] `dotnet build PlainPaste.slnx -c Release` reports 0 warnings and 0 errors.
 - [ ] `dotnet test PlainPaste.slnx -c Release --no-build` reports 59 passed, 0 failed, 0 skipped.
 - [ ] Every test in section 10 exists with that name and checks everything its row says.

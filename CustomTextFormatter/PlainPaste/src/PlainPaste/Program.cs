@@ -37,7 +37,7 @@ internal static class Program
             return 0;
         }
 
-        using var app = new TrayApp(SettingsStore.ForCurrentUser(), StartupEntry.ForThisApp(), !command.NoIcon);
+        using var app = new TrayApp(SettingsStore.ForCurrentUser(), !command.NoIcon);
         Application.Run(app);
         return 0;
     }
@@ -73,7 +73,6 @@ internal static class Program
             if (await Converter.ConvertAsync(window.Handle) == ConvertResult.Busy) return 1;
             var done = !command.Paste
                 || await Converter.PasteAsync(target, SettingsStore.ForCurrentUser().Load().PasteTiming);
-            if (command.Sound) Sound.Play(wait: true);
             return done ? 0 : 1;
         }
     }
@@ -83,7 +82,6 @@ internal static class Program
         try
         {
             if (!CloseRunningApp()) throw new IOException("PlainPaste is still running.");
-            StartupEntry.ForThisApp().Disable();
             SettingsStore.ForCurrentUser().Delete();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -91,7 +89,7 @@ internal static class Program
             MessageBox.Show($"PlainPaste could not be removed completely: {e.Message}", "PlainPaste");
             return 1;
         }
-        MessageBox.Show("The settings and the startup entry are gone. You can now delete PlainPaste.exe.", "PlainPaste");
+        MessageBox.Show("The settings are gone. You can now delete PlainPaste.exe.", "PlainPaste");
         return 0;
     }
 
